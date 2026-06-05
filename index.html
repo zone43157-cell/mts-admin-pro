@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MTS SMM — Admin Panel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --primary: #6c63ff;
+  --secondary: #00d4ff;
+  --accent: #ff6584;
+  --bg: #0a0a1a;
+  --sidebar: #0d0d24;
+  --card: #111130;
+  --glass: rgba(255,255,255,0.04);
+  --border: rgba(255,255,255,0.08);
+  --text: #ffffff;
+  --muted: #7a8299;
+  --success: #48bb78;
+  --warning: #f6ad55;
+  --danger: #fc8181;
+  --gradient: linear-gradient(135deg,#6c63ff 0%,#00d4ff 100%);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--primary);border-radius:3px;}
+
+/* SIDEBAR */
+#adminSidebar{width:250px;min-height:100vh;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;z-index:100;transition:transform .3s;overflow-y:auto;}
+.sidebar-logo{padding:22px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.sidebar-logo .logo{font-size:20px;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.sidebar-logo .sub{font-size:10px;color:var(--muted);letter-spacing:1px;margin-top:2px;}
+.admin-badge{display:inline-block;padding:2px 8px;background:rgba(252,129,129,0.2);border:1px solid rgba(252,129,129,0.4);border-radius:10px;font-size:10px;font-weight:700;color:var(--danger);margin-top:6px;}
+.sidebar-nav{padding:12px 10px;flex:1;}
+.nav-section-label{font-size:9px;font-weight:700;color:var(--muted);letter-spacing:2px;padding:10px 8px 4px;margin-top:4px;}
+.sidebar-link{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;border:none;background:none;width:100%;text-align:left;}
+.sidebar-link:hover{background:var(--glass);color:var(--text);}
+.sidebar-link.active{background:rgba(108,99,255,0.15);color:var(--primary);border-left:3px solid var(--primary);}
+.sidebar-link .icon{font-size:15px;width:18px;flex-shrink:0;}
+.sidebar-bottom{padding:14px;border-top:1px solid var(--border);flex-shrink:0;}
+
+/* MAIN */
+#adminMain{margin-left:250px;flex:1;min-height:100vh;display:flex;flex-direction:column;}
+
+/* TOPBAR */
+.topbar{background:var(--sidebar);border-bottom:1px solid var(--border);padding:0 22px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;flex-shrink:0;}
+.topbar-title{font-size:16px;font-weight:700;}
+.topbar-right{display:flex;align-items:center;gap:12px;}
+.admin-name{font-size:12px;font-weight:600;color:var(--muted);}
+
+/* CONTENT */
+.content{padding:24px;flex:1;overflow-y:auto;}
+.admin-page{display:none;}
+.admin-page.active{display:block;}
+
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:24px;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;position:relative;overflow:hidden;transition:all .2s;cursor:default;}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--gradient);}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(108,99,255,0.2);}
+.stat-icon{font-size:24px;margin-bottom:6px;}
+.stat-val{font-size:26px;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.stat-lbl{font-size:11px;color:var(--muted);margin-top:3px;font-weight:600;letter-spacing:.4px;}
+
+/* CARDS */
+.admin-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:20px;}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px;}
+.card-title{font-size:14px;font-weight:700;}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+th,td{padding:10px 13px;text-align:left;border-bottom:1px solid var(--border);font-size:12px;}
+th{font-weight:700;color:var(--muted);font-size:10px;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--glass);}
+td{color:var(--text);}
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap;}
+.badge-pending{background:rgba(246,173,85,0.2);color:#f6ad55;}
+.badge-processing{background:rgba(108,99,255,0.2);color:#6c63ff;}
+.badge-completed{background:rgba(72,187,120,0.2);color:#48bb78;}
+.badge-cancelled,.badge-rejected,.badge-terminated{background:rgba(252,129,129,0.2);color:#fc8181;}
+.badge-approved,.badge-active,.badge-paid{background:rgba(72,187,120,0.2);color:#48bb78;}
+.badge-open{background:rgba(0,212,255,0.2);color:#00d4ff;}
+.badge-in_progress{background:rgba(246,173,85,0.2);color:#f6ad55;}
+.badge-closed{background:rgba(122,130,153,0.2);color:#7a8299;}
+.badge-user{background:rgba(0,212,255,0.2);color:#00d4ff;}
+.badge-admin{background:rgba(255,101,132,0.2);color:#ff6584;}
+.badge-affiliate{background:rgba(108,99,255,0.2);color:#6c63ff;}
+.badge-commission{background:rgba(108,99,255,0.15);color:#6c63ff;}
+.badge-salary{background:rgba(0,212,255,0.15);color:#00d4ff;}
+.badge-partial{background:rgba(246,173,85,0.2);color:#f6ad55;}
+.badge-refunded{background:rgba(122,130,153,0.2);color:#7a8299;}
+
+/* FORMS */
+.form-group{margin-bottom:16px;}
+.form-group label{display:block;margin-bottom:5px;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:9px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:9px;color:var(--text);font-size:13px;outline:none;transition:border .2s;}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--primary);}
+.form-group select option{background:var(--card);}
+.form-group textarea{resize:vertical;min-height:70px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:580px){.form-row{grid-template-columns:1fr;}}
+
+/* BUTTONS */
+.btn{padding:8px 16px;border-radius:9px;font-weight:700;font-size:12px;cursor:pointer;transition:all .2s;border:none;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;}
+.btn-primary{background:var(--gradient);color:#fff;}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px);}
+.btn-success{background:linear-gradient(135deg,#48bb78,#38a169);color:#fff;}
+.btn-success:hover{opacity:.9;}
+.btn-danger{background:linear-gradient(135deg,#fc8181,#e53e3e);color:#fff;}
+.btn-danger:hover{opacity:.9;}
+.btn-warning{background:linear-gradient(135deg,#f6ad55,#ed8936);color:#fff;}
+.btn-warning:hover{opacity:.9;}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text);}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary);}
+.btn-sm{padding:5px 11px;font-size:11px;}
+.btn-xs{padding:3px 8px;font-size:10px;}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);}
+.modal-bg.show{display:flex;}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:28px;width:100%;max-width:520px;position:relative;max-height:92vh;overflow-y:auto;}
+.modal-close-btn{position:absolute;top:12px;right:12px;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:50%;}
+.modal-close-btn:hover{background:var(--glass);color:var(--text);}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:18px;padding-right:30px;}
+
+/* LOGIN */
+#adminLogin{position:fixed;inset:0;background:var(--bg);z-index:1000;display:flex;align-items:center;justify-content:center;}
+.login-box{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:44px 36px;width:100%;max-width:400px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5);}
+.login-logo{font-size:30px;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px;}
+.login-sub{font-size:12px;color:var(--muted);margin-bottom:28px;}
+.login-input{width:100%;padding:12px 15px;background:var(--bg);border:1.5px solid var(--border);border-radius:11px;color:var(--text);font-size:14px;outline:none;margin-bottom:12px;transition:border .2s;}
+.login-input:focus{border-color:var(--primary);}
+.login-btn{width:100%;padding:13px;background:var(--gradient);color:#fff;border:none;border-radius:11px;font-weight:700;font-size:14px;cursor:pointer;transition:all .2s;box-shadow:0 6px 20px rgba(108,99,255,.4);}
+.login-btn:hover{opacity:.9;transform:translateY(-1px);}
+.creds-box{margin-top:18px;padding:12px 15px;background:rgba(108,99,255,.1);border:1px solid rgba(108,99,255,.2);border-radius:9px;font-size:12px;color:var(--muted);text-align:left;}
+
+/* TOAST */
+#adminToast{position:fixed;top:14px;right:14px;z-index:9999;display:flex;flex-direction:column;gap:7px;}
+.toast{padding:11px 16px;border-radius:9px;color:#fff;font-weight:600;font-size:12px;max-width:300px;animation:toastIn .3s ease;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;align-items:center;gap:8px;}
+.toast.success{background:linear-gradient(135deg,#48bb78,#38a169);}
+.toast.error{background:linear-gradient(135deg,#fc8181,#e53e3e);}
+.toast.info{background:linear-gradient(135deg,#6c63ff,#5a52d5);}
+.toast.warning{background:linear-gradient(135deg,#f6ad55,#ed8936);}
+@keyframes toastIn{from{transform:translateX(110%);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes toastOut{to{transform:translateX(110%);opacity:0;}}
+
+/* TOGGLE */
+.toggle-switch{position:relative;display:inline-block;width:44px;height:22px;}
+.toggle-switch input{opacity:0;width:0;height:0;}
+.toggle-slider{position:absolute;cursor:pointer;inset:0;background:var(--border);border-radius:22px;transition:.3s;}
+.toggle-slider::before{position:absolute;content:'';height:16px;width:16px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s;}
+input:checked + .toggle-slider{background:var(--primary);}
+input:checked + .toggle-slider::before{transform:translateX(22px);}
+
+/* SEARCH INPUT */
+.search-input{padding:7px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;outline:none;transition:border .2s;}
+.search-input:focus{border-color:var(--primary);}
+
+/* INFO BOX */
+.info-box{padding:12px 15px;background:var(--bg);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6;}
+.info-box strong{color:var(--text);}
+
+/* SECTION DIVIDER */
+.section-div{font-size:13px;font-weight:700;color:var(--primary);padding:12px 0 8px;border-bottom:1px solid var(--border);margin-bottom:14px;}
+
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:50px 20px;color:var(--muted);}
+.empty-state .empty-icon{font-size:40px;margin-bottom:12px;}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  #adminSidebar{transform:translateX(-250px);}
+  #adminSidebar.mob-open{transform:translateX(0);}
+  #adminMain{margin-left:0;}
+  #mobToggle{display:flex!important;}
+}
+</style>
+</head>
+<body>
+
+<div id="adminToast"></div>
+
+<!-- ============================================================
+     LOGIN PAGE
+============================================================ -->
+<div id="adminLogin">
+  <div class="login-box">
+    <div class="login-logo">MTS SMM</div>
+    <div class="login-sub">Admin Control Panel — Secure Access</div>
+    <input class="login-input" type="email" id="adminEmail" placeholder="Admin Email"/>
+    <input class="login-input" type="password" id="adminPassword" placeholder="Admin Password"/>
+    <button class="login-btn" onclick="doAdminLogin()">🔐 Login to Admin Panel</button>
+    <div class="creds-box">
+      <strong>Default Admin Credentials:</strong><br/>
+      Email: <code>admin@mtssmm.com</code><br/>
+      Password: <code>Admin@MTS2024!</code><br/>
+      <span style="color:var(--danger);font-size:11px;">⚠️ Create this user in Supabase Auth first, then run:<br/>
+      <code>UPDATE profiles SET role='admin' WHERE id='YOUR_USER_ID';</code></span>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SIDEBAR
+============================================================ -->
+<aside id="adminSidebar">
+  <div class="sidebar-logo">
+    <div class="logo">MTS SMM</div>
+    <div class="sub">MEDIA TECH SUPPORT</div>
+    <div class="admin-badge">⚙️ ADMIN</div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">OVERVIEW</div>
+    <button class="sidebar-link active" onclick="showPage('dashboard',this)"><span class="icon">📊</span>Dashboard</button>
+
+    <div class="nav-section-label">MANAGEMENT</div>
+    <button class="sidebar-link" onclick="showPage('users',this)"><span class="icon">👥</span>Users</button>
+    <button class="sidebar-link" onclick="showPage('orders',this)"><span class="icon">📦</span>Orders</button>
+    <button class="sidebar-link" onclick="showPage('services',this)"><span class="icon">⚡</span>Services</button>
+    <button class="sidebar-link" onclick="showPage('platforms',this)"><span class="icon">🌐</span>Platforms</button>
+    <button class="sidebar-link" onclick="showPage('wallets',this)"><span class="icon">💰</span>Wallets</button>
+
+    <div class="nav-section-label">AFFILIATE</div>
+    <button class="sidebar-link" onclick="showPage('affiliates',this)"><span class="icon">🤝</span>Affiliates</button>
+    <button class="sidebar-link" onclick="showPage('payouts',this)"><span class="icon">💸</span>Payouts</button>
+    <button class="sidebar-link" onclick="showPage('empwork',this)"><span class="icon">📋</span>Employee Work</button>
+
+    <div class="nav-section-label">SUPPORT</div>
+    <button class="sidebar-link" onclick="showPage('tickets',this)"><span class="icon">🎫</span>Tickets</button>
+
+    <div class="nav-section-label">SYSTEM</div>
+    <button class="sidebar-link" onclick="showPage('settings',this)"><span class="icon">⚙️</span>Settings</button>
+  </nav>
+  <div class="sidebar-bottom">
+    <button class="sidebar-link" style="color:var(--danger);" onclick="doAdminLogout()"><span class="icon">🚪</span>Logout</button>
+  </div>
+</aside>
+
+<!-- ============================================================
+     MAIN
+============================================================ -->
+<main id="adminMain" style="display:none;">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <button id="mobToggle" style="display:none;background:none;border:none;color:var(--text);font-size:20px;cursor:pointer;" onclick="toggleMobSidebar()">☰</button>
+      <div class="topbar-title" id="pageTitle">Dashboard</div>
+    </div>
+    <div class="topbar-right">
+      <a href="index.html" target="_blank" class="btn btn-outline btn-sm">🌐 View Site</a>
+      <span class="admin-name" id="adminDisplayName">Admin</span>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ======================================================
+         DASHBOARD PAGE
+    ====================================================== -->
+    <div id="page-dashboard" class="admin-page active">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-val" id="st-users">—</div><div class="stat-lbl">Total Users</div></div>
+        <div class="stat-card"><div class="stat-icon">📦</div><div class="stat-val" id="st-orders">—</div><div class="stat-lbl">Total Orders</div></div>
+        <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-val" id="st-completed">—</div><div class="stat-lbl">Completed</div></div>
+        <div class="stat-card"><div class="stat-icon">⏳</div><div class="stat-val" id="st-pending">—</div><div class="stat-lbl">Pending</div></div>
+        <div class="stat-card"><div class="stat-icon">💰</div><div class="stat-val" id="st-revenue">—</div><div class="stat-lbl">Revenue</div></div>
+        <div class="stat-card"><div class="stat-icon">⚡</div><div class="stat-val" id="st-services">—</div><div class="stat-lbl">Services</div></div>
+        <div class="stat-card"><div class="stat-icon">🤝</div><div class="stat-val" id="st-affiliates">—</div><div class="stat-lbl">Affiliates</div></div>
+        <div class="stat-card"><div class="stat-icon">🎫</div><div class="stat-val" id="st-tickets">—</div><div class="stat-lbl">Open Tickets</div></div>
+      </div>
+
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">📦 Recent Orders</div>
+          <button class="btn btn-outline btn-sm" onclick="showPage('orders',null)">View All →</button>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Order #</th><th>User</th><th>Service</th><th>Qty</th><th>Amount</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+          <tbody id="dash-orders"><tr><td colspan="8" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">👥 Recent Users</div>
+          <button class="btn btn-outline btn-sm" onclick="showPage('users',null)">View All →</button>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Wallet</th><th>Joined</th></tr></thead>
+          <tbody id="dash-users"><tr><td colspan="5" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         USERS PAGE
+    ====================================================== -->
+    <div id="page-users" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">👥 All Users</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input class="search-input" id="userSearch" placeholder="Search name/email..." oninput="filterUsers()"/>
+            <select class="search-input" id="userRoleFilter" onchange="filterUsers()">
+              <option value="">All Roles</option>
+              <option value="user">User</option>
+              <option value="admin">Admin</option>
+              <option value="affiliate">Affiliate</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Avatar</th><th>Username</th><th>Email</th><th>Role</th><th>Wallet</th><th>Active</th><th>Joined</th><th>Actions</th></tr></thead>
+          <tbody id="users-body"><tr><td colspan="8" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         ORDERS PAGE
+    ====================================================== -->
+    <div id="page-orders" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">📦 All Orders</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input class="search-input" id="orderSearch" placeholder="Search order/user..." oninput="filterOrders()"/>
+            <select class="search-input" id="orderStatusFilter" onchange="filterOrders()">
+              <option value="">All Status</option>
+              <option value="pending">Pending</option>
+              <option value="processing">Processing</option>
+              <option value="completed">Completed</option>
+              <option value="partial">Partial</option>
+              <option value="cancelled">Cancelled</option>
+              <option value="refunded">Refunded</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Order #</th><th>User</th><th>Platform</th><th>Service</th><th>Qty</th><th>Amount</th><th>Link</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+          <tbody id="orders-body"><tr><td colspan="10" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         SERVICES PAGE
+    ====================================================== -->
+    <div id="page-services" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">⚡ Services</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input class="search-input" id="serviceSearch" placeholder="Search services..." oninput="filterServices()"/>
+            <button class="btn btn-primary btn-sm" onclick="openServiceModal(null)">➕ Add Service</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>ID</th><th>Name</th><th>Platform</th><th>Price</th><th>Per 1K</th><th>Min</th><th>Max</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="services-body"><tr><td colspan="9" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         PLATFORMS PAGE
+    ====================================================== -->
+    <div id="page-platforms" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">🌐 Platforms</div>
+          <button class="btn btn-primary btn-sm" onclick="openPlatformModal(null)">➕ Add Platform</button>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Icon</th><th>Name</th><th>Sort</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="platforms-body"><tr><td colspan="5" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         WALLETS PAGE
+    ====================================================== -->
+    <div id="page-wallets" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">💰 User Wallets</div>
+          <input class="search-input" id="walletSearch" placeholder="Search user..." oninput="filterWallets()"/>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Username</th><th>Email</th><th>Balance</th><th>Last Updated</th><th>Actions</th></tr></thead>
+          <tbody id="wallets-body"><tr><td colspan="5" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         AFFILIATES PAGE
+    ====================================================== -->
+    <div id="page-affiliates" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">🤝 Affiliate Applications</div>
+          <select class="search-input" id="affStatusFilter" onchange="filterAffiliates()">
+            <option value="">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+            <option value="terminated">Terminated</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Name</th><th>Email</th><th>Program</th><th>Status</th><th>Commission</th><th>Earnings</th><th>Pending Pay</th><th>Applied</th><th>Actions</th></tr></thead>
+          <tbody id="affiliates-body"><tr><td colspan="9" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         PAYOUTS PAGE
+    ====================================================== -->
+    <div id="page-payouts" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">💸 Affiliate Payouts</div>
+          <div style="display:flex;gap:8px;">
+            <select class="search-input" id="payoutFilter" onchange="filterPayouts()">
+              <option value="">All Status</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="paid">Paid</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="openPayoutModal(null)">➕ New Payout</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Affiliate</th><th>Amount</th><th>Method</th><th>Status</th><th>Notes</th><th>Date</th><th>Actions</th></tr></thead>
+          <tbody id="payouts-body"><tr><td colspan="7" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         EMPLOYEE WORK PAGE
+    ====================================================== -->
+    <div id="page-empwork" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">📅 Employee Attendance Records</div>
+          <input class="search-input" id="attSearch" placeholder="Search employee..." oninput="filterAttendance()"/>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Employee</th><th>Email</th><th>Date</th><th>Login Time</th><th>Working Hours</th><th>Logout Time</th></tr></thead>
+          <tbody id="att-body"><tr><td colspan="6" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">📋 Employee Work Details</div>
+          <input class="search-input" id="workSearch" placeholder="Search employee..." oninput="filterWork()"/>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Employee</th><th>Date</th><th>Type</th><th>Job Detail</th><th>Service/Post</th><th>Amount</th><th>Boosted</th><th>Extra%</th></tr></thead>
+          <tbody id="work-body"><tr><td colspan="8" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         TICKETS PAGE
+    ====================================================== -->
+    <div id="page-tickets" class="admin-page">
+      <div class="admin-card">
+        <div class="card-header">
+          <div class="card-title">🎫 Support Tickets</div>
+          <select class="search-input" id="ticketFilter" onchange="filterTickets()">
+            <option value="">All Status</option>
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Name</th><th>Email</th><th>Subject</th><th>Message</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+          <tbody id="tickets-body"><tr><td colspan="7" class="empty-state"><div class="empty-icon">⏳</div>Loading...</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================
+         SETTINGS PAGE
+    ====================================================== -->
+    <div id="page-settings" class="admin-page">
+
+      <!-- General -->
+      <div class="admin-card">
+        <div class="card-header"><div class="card-title">🌐 General Settings</div></div>
+        <div class="form-row">
+          <div class="form-group"><label>SITE NAME</label><input type="text" id="cfg-site_name"/></div>
+          <div class="form-group"><label>CURRENCY</label><input type="text" id="cfg-currency" placeholder="USD"/></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>SUPPORT EMAIL</label><input type="email" id="cfg-support_email"/></div>
+          <div class="form-group"><label>SUPPORT WHATSAPP</label><input type="text" id="cfg-support_whatsapp"/></div>
+        </div>
+        <div class="form-group"><label>SUPPORT TELEGRAM</label><input type="text" id="cfg-support_telegram"/></div>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+          <label class="toggle-switch">
+            <input type="checkbox" id="cfg-maintenance_mode"/>
+            <span class="toggle-slider"></span>
+          </label>
+          <div>
+            <div style="font-size:13px;font-weight:600;">Maintenance Mode</div>
+            <div style="font-size:11px;color:var(--muted);">When enabled, users will see a maintenance message</div>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="saveGeneralSettings()">💾 Save General Settings</button>
+      </div>
+
+      <!-- Affiliate -->
+      <div class="admin-card">
+        <div class="card-header"><div class="card-title">🤝 Affiliate Program Settings</div></div>
+        <div class="form-row">
+          <div class="form-group"><label>COMMISSION RATE (%)</label><input type="number" id="cfg-affiliate_commission_rate" min="0" max="100" placeholder="20"/></div>
+          <div class="form-group"><label>MINIMUM PAYOUT ($)</label><input type="number" id="cfg-affiliate_min_payout" min="0" placeholder="50"/></div>
+        </div>
+        <div class="form-group"><label>PAYOUT METHODS (comma-separated)</label><input type="text" id="cfg-affiliate_payout_methods" placeholder="Bank Transfer,PayPal,Crypto"/></div>
+
+        <div class="section-div" style="margin-top:8px;">Program Visibility Controls</div>
+        <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:18px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--bg);border:1px solid var(--border);border-radius:10px;">
+            <div>
+              <div style="font-size:13px;font-weight:700;">Affiliate Program</div>
+              <div style="font-size:11px;color:var(--muted);">Enable or disable entire affiliate section on website</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="cfg-affiliate_program_enabled" onchange="quickSaveSetting('affiliate_program_enabled',this.checked?'true':'false')"/>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--bg);border:1px solid var(--border);border-radius:10px;">
+            <div>
+              <div style="font-size:13px;font-weight:700;">Commission Program</div>
+              <div style="font-size:11px;color:var(--muted);">Show/hide the commission-based affiliate program</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="cfg-commission_program_visible" onchange="quickSaveSetting('commission_program_visible',this.checked?'true':'false')"/>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--bg);border:1px solid var(--border);border-radius:10px;">
+            <div>
+              <div style="font-size:13px;font-weight:700;">Salary Program</div>
+              <div style="font-size:11px;color:var(--muted);">Show/hide the salary-based employee program</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="cfg-salary_program_visible" onchange="quickSaveSetting('salary_program_visible',this.checked?'true':'false')"/>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="saveAffiliateSettings()">💾 Save Affiliate Settings</button>
+      </div>
+
+      <!-- Admin Password -->
+      <div class="admin-card">
+        <div class="card-header"><div class="card-title">🔐 Change Admin Password</div></div>
+        <div class="form-row">
+          <div class="form-group"><label>NEW PASSWORD</label><input type="password" id="newAdminPass" placeholder="Minimum 6 characters"/></div>
+          <div class="form-group"><label>CONFIRM PASSWORD</label><input type="password" id="confAdminPass" placeholder="Repeat new password"/></div>
+        </div>
+        <button class="btn btn-warning" onclick="changeAdminPassword()">🔐 Update Password</button>
+      </div>
+
+    </div><!-- end settings -->
+
+  </div><!-- end content -->
+</main>
+
+<!-- ============================================================
+     MODALS
+============================================================ -->
+
+<!-- SERVICE MODAL -->
+<div class="modal-bg" id="svcModal">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closeModal('svcModal')">✕</button>
+    <div class="modal-title" id="svcModalTitle">➕ Add New Service</div>
+    <input type="hidden" id="svcEditId"/>
+    <div class="form-row">
+      <div class="form-group"><label>SERVICE ID</label><input type="text" id="svcId" placeholder="SVC-001"/></div>
+      <div class="form-group"><label>PLATFORM</label><select id="svcPlatform"></select></div>
+    </div>
+    <div class="form-group"><label>SERVICE NAME</label><input type="text" id="svcName" placeholder="e.g. Instagram Followers - Real"/></div>
+    <div class="form-group"><label>DESCRIPTION</label><textarea id="svcDesc" placeholder="Service description..."></textarea></div>
+    <div class="form-row">
+      <div class="form-group"><label>PRICE ($)</label><input type="number" id="svcPrice" placeholder="0.000" step="0.001" min="0"/></div>
+      <div class="form-group"><label>PRICING TYPE</label>
+        <select id="svcPer1k">
+          <option value="true">Per 1,000 (Rate-based)</option>
+          <option value="false">Fixed Price</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>MIN QUANTITY</label><input type="number" id="svcMin" placeholder="100" min="1"/></div>
+      <div class="form-group"><label>MAX QUANTITY</label><input type="number" id="svcMax" placeholder="100000" min="1"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>SORT ORDER</label><input type="number" id="svcSort" placeholder="0" min="0"/></div>
+      <div class="form-group"><label>STATUS</label>
+        <select id="svcStatus">
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="saveService()">💾 Save Service</button>
+  </div>
+</div>
+
+<!-- PLATFORM MODAL -->
+<div class="modal-bg" id="platModal">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closeModal('platModal')">✕</button>
+    <div class="modal-title" id="platModalTitle">➕ Add Platform</div>
+    <input type="hidden" id="platEditId"/>
+    <div class="form-row">
+      <div class="form-group"><label>PLATFORM NAME</label><input type="text" id="platName" placeholder="Instagram"/></div>
+      <div class="form-group"><label>ICON (Emoji)</label><input type="text" id="platIcon" placeholder="📷"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>SORT ORDER</label><input type="number" id="platSort" placeholder="0" min="0"/></div>
+      <div class="form-group"><label>STATUS</label>
+        <select id="platStatus">
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="savePlatform()">💾 Save Platform</button>
+  </div>
+</div>
+
+<!-- WALLET MODAL -->
+<div class="modal-bg" id="walletModal">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closeModal('walletModal')">✕</button>
+    <div class="modal-title">💰 Adjust Wallet Balance</div>
+    <input type="hidden" id="walletUID"/>
+    <div id="walletUserLabel" class="info-box"></div>
+    <div class="form-group"><label>ACTION</label>
+      <select id="walletAction">
+        <option value="add">➕ Add Funds (Deposit)</option>
+        <option value="subtract">➖ Deduct Funds</option>
+        <option value="set">🔁 Set Exact Balance</option>
+      </select>
+    </div>
+    <div class="form-group"><label>AMOUNT ($)</label><input type="number" id="walletAmt" placeholder="0.00" min="0" step="0.01"/></div>
+    <div class="form-group"><label>DESCRIPTION / REASON</label><input type="text" id="walletNote" placeholder="Reason for adjustment"/></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="doWalletAdjust()">✅ Apply Adjustment</button>
+  </div>
+</div>
+
+<!-- ORDER STATUS MODAL -->
+<div class="modal-bg" id="orderModal">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closeModal('orderModal')">✕</button>
+    <div class="modal-title">📦 Update Order</div>
+    <input type="hidden" id="orderEditId"/>
+    <div id="orderInfoBox" class="info-box"></div>
+    <div class="form-group"><label>NEW STATUS</label>
+      <select id="orderNewStatus">
+        <option value="pending">⏳ Pending</option>
+        <option value="processing">🔄 Processing</option>
+        <option value="completed">✅ Completed</option>
+        <option value="partial">⚠️ Partial</option>
+        <option value="cancelled">❌ Cancelled</option>
+        <option value="refunded">💸 Refunded</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="doUpdateOrderStatus()">💾 Update Status</button>
+  </div>
+</div>
+
+<!-- AFFILIATE MODAL -->
+<div class="modal-bg" id="affModal">
+  <div class="modal-box" style="max-width:580px;">
+    <button class="modal-close-btn" onclick="closeModal('affModal')">✕</button>
+    <div class="modal-title">🤝 Affiliate Details & Management</div>
+    <input type="hidden" id="affEditId"/>
+    <div id="affDetailBox"></div>
+    <div class="section-div">Update Settings</div>
+    <div class="form-row">
+      <div class="form-group"><label>STATUS</label>
+        <select id="affNewStatus">
+          <option value="pending">Pending</option>
+          <option value="approved">✅ Approved</option>
+          <option value="rejected">❌ Rejected</option>
+          <option value="terminated">🚫 Terminated</option>
+        </select>
+      </div>
+      <div class="form-group"><label>COMMISSION RATE (%)</label><input type="number" id="affCommRate" min="0" max="100" placeholder="20"/></div>
+    </div>
+    <div class="form-group"><label>SALARY AMOUNT ($ — for salary program)</label><input type="number" id="affSalaryAmt" min="0" placeholder="0.00" step="0.01"/></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="doUpdateAffiliate()">💾 Save Changes</button>
+  </div>
+</div>
+
+<!-- PAYOUT MODAL -->
+<div class="modal-bg" id="payoutModal">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closeModal('payoutModal')">✕</button>
+    <div class="modal-title" id="payoutModalTitle">💸 Create Payout</div>
+    <input type="hidden" id="payoutEditId"/>
+    <div class="form-group"><label>AFFILIATE</label><select id="payoutAffSelect"></select></div>
+    <div class="form-group"><label>AMOUNT ($)</label><input type="number" id="payoutAmt" min="0" step="0.01" placeholder="0.00"/></div>
+    <div class="form-group"><label>PAYMENT METHOD</label>
+      <select id="payoutMethod">
+        <option value="Bank Transfer">🏦 Bank Transfer</option>
+        <option value="PayPal">💰 PayPal</option>
+        <option value="Crypto">₿ Crypto</option>
+      </select>
+    </div>
+    <div class="form-group"><label>STATUS</label>
+      <select id="payoutStatus">
+        <option value="pending">⏳ Pending</option>
+        <option value="approved">✅ Approved</option>
+        <option value="paid">💸 Paid</option>
+        <option value="rejected">❌ Rejected</option>
+      </select>
+    </div>
+    <div class="form-group"><label>NOTES</label><textarea id="payoutNotes" placeholder="Payment notes, reference numbers, etc."></textarea></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="doSavePayout()">💾 Save Payout</button>
+  </div>
+</div>
+
+<!-- USER EDIT MODAL -->
+<div class="modal-bg" id="userModal">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closeModal('userModal')">✕</button>
+    <div class="modal-title">👤 Edit User</div>
+    <input type="hidden" id="userEditId"/>
+    <div id="userInfoBox" class="info-box"></div>
+    <div class="form-row">
+      <div class="form-group"><label>ROLE</label>
+        <select id="userNewRole">
+          <option value="user">👤 User</option>
+          <option value="admin">👑 Admin</option>
+          <option value="affiliate">🤝 Affiliate</option>
+        </select>
+      </div>
+      <div class="form-group"><label>STATUS</label>
+        <select id="userNewActive">
+          <option value="true">✅ Active</option>
+          <option value="false">🚫 Suspended</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="doUpdateUser()">💾 Update User</button>
+  </div>
+</div>
+
+<!-- TICKET MODAL -->
+<div class="modal-bg" id="ticketModal">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closeModal('ticketModal')">✕</button>
+    <div class="modal-title">🎫 Ticket Details</div>
+    <input type="hidden" id="ticketEditId"/>
+    <div id="ticketDetailBox"></div>
+    <div class="form-group" style="margin-top:16px;"><label>UPDATE STATUS</label>
+      <select id="ticketNewStatus">
+        <option value="open">🔵 Open</option>
+        <option value="in_progress">🟡 In Progress</option>
+        <option value="closed">⚫ Closed</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="doUpdateTicket()">💾 Update Status</button>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-bg" id="confirmModal">
+  <div class="modal-box" style="max-width:380px;text-align:center;">
+    <div style="font-size:40px;margin-bottom:12px;" id="confirmIcon">⚠️</div>
+    <div style="font-size:16px;font-weight:700;margin-bottom:8px;" id="confirmTitle">Confirm Action</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:24px;" id="confirmMsg">Are you sure?</div>
+    <div style="display:flex;gap:10px;justify-content:center;">
+      <button class="btn btn-danger" id="confirmYes">Yes, Confirm</button>
+      <button class="btn btn-outline" onclick="closeModal('confirmModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     JAVASCRIPT
+============================================================ -->
+<script>
+// ============================================================
+// SUPABASE CONFIG — Replace with your credentials
+// ============================================================
+const SUPABASE_URL = 'https://llcskupxwpzralvcbzoa.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_UynDaUZ7kuqc-XdaFmoM7Q_ZOH9fcG6';
+// TO REPLACE: Update SUPABASE_URL and SUPABASE_KEY above
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ============================================================
+// APP STATE
+// ============================================================
+let adminUser = null;
+let adminProfile = null;
+let allPlatformsData = [];
+let allUsersData = [];
+let allOrdersData = [];
+let allServicesData = [];
+let allWalletsData = [];
+let allAffiliatesData = [];
+let allPayoutsData = [];
+let allAttendanceData = [];
+let allWorkData = [];
+let allTicketsData = [];
+let siteSettings = {};
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('load', async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    const { data: profile } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
+    if (profile && profile.role === 'admin') {
+      adminUser = session.user;
+      adminProfile = profile;
+      showAdminPanel();
+    } else if (profile) {
+      toast('Access denied. Admin role required.', 'error');
+    }
+  }
+
+  // Check responsive
+  if (window.innerWidth <= 900) {
+    document.getElementById('mobToggle').style.display = 'flex';
+  }
+});
+
+function showAdminPanel() {
+  document.getElementById('adminLogin').style.display = 'none';
+  document.getElementById('adminMain').style.display = 'flex';
+  const name = adminProfile?.username || adminProfile?.full_name || adminUser?.email || 'Admin';
+  document.getElementById('adminDisplayName').textContent = name;
+  loadSettings();
+  loadDashboard();
+}
+
+function toggleMobSidebar() {
+  document.getElementById('adminSidebar').classList.toggle('mob-open');
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(msg, type = 'info') {
+  const icons = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('adminToast').appendChild(el);
+  setTimeout(() => {
+    el.style.animation = 'toastOut .3s forwards';
+    setTimeout(() => el.remove(), 300);
+  }, 3500);
+}
+
+// ============================================================
+// CONFIRM DIALOG
+// ============================================================
+function confirm(icon, title, msg, onYes) {
+  document.getElementById('confirmIcon').textContent = icon;
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('confirmYes').onclick = () => { closeModal('confirmModal'); onYes(); };
+  document.getElementById('confirmModal').classList.add('show');
+}
+
+// ============================================================
+// MODAL HELPERS
+// ============================================================
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+// Close on backdrop click
+document.querySelectorAll('.modal-bg').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+});
+
+// ============================================================
+// PAGE NAVIGATION
+// ============================================================
+function showPage(name, btn) {
+  document.querySelectorAll('.admin-page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+  const page = document.getElementById('page-' + name);
+  if (page) page.classList.add('active');
+  if (btn) btn.classList.add('active');
+  const titles = {
+    dashboard: '📊 Dashboard', users: '👥 Users', orders: '📦 Orders',
+    services: '⚡ Services', platforms: '🌐 Platforms', wallets: '💰 Wallets',
+    affiliates: '🤝 Affiliates', payouts: '💸 Payouts', empwork: '📋 Employee Work',
+    tickets: '🎫 Support Tickets', settings: '⚙️ Settings'
+  };
+  document.getElementById('pageTitle').textContent = titles[name] || name;
+
+  // Load data per page
+  const loaders = {
+    dashboard: loadDashboard,
+    users: loadUsers,
+    orders: loadOrders,
+    services: loadServices,
+    platforms: loadPlatforms,
+    wallets: loadWallets,
+    affiliates: loadAffiliates,
+    payouts: loadPayouts,
+    empwork: loadEmpWork,
+    tickets: loadTickets,
+    settings: loadSettings
+  };
+  if (loaders[name]) loaders[name]();
+}
+
+// ============================================================
+// AUTH
+// ============================================================
+async function doAdminLogin() {
+  const email = document.getElementById('adminEmail').value.trim();
+  const pass = document.getElementById('adminPassword').value;
+  if (!email || !pass) { toast('Enter email and password', 'error'); return; }
+
+  const btn = document.querySelector('.login-btn');
+  btn.textContent = 'Logging in...'; btn.disabled = true;
+
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  btn.textContent = '🔐 Login to Admin Panel'; btn.disabled = false;
+
+  if (error) { toast('Login failed: ' + error.message, 'error'); return; }
+
+  const { data: profile } = await sb.from('profiles').select('*').eq('id', data.user.id).single();
+  if (!profile || profile.role !== 'admin') {
+    await sb.auth.signOut();
+    toast('Access denied. This account does not have admin privileges.', 'error');
+    return;
+  }
+  adminUser = data.user;
+  adminProfile = profile;
+  toast('Welcome back, ' + (profile.username || 'Admin') + '!', 'success');
+  showAdminPanel();
+}
+
+async function doAdminLogout() {
+  await sb.auth.signOut();
+  adminUser = null; adminProfile = null;
+  document.getElementById('adminLogin').style.display = 'flex';
+  document.getElementById('adminMain').style.display = 'none';
+  toast('Logged out', 'info');
+}
+
+// ============================================================
+// SETTINGS
+// ============================================================
+async function loadSettings() {
+  const { data } = await sb.from('site_settings').select('*');
+  if (!data) return;
+  data.forEach(s => {
+    siteSettings[s.key] = s.value;
+    const el = document.getElementById('cfg-' + s.key);
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = s.value === 'true';
+    else el.value = s.value || '';
+  });
+}
+
+async function saveSetting(key, value) {
+  const { error } = await sb.from('site_settings').update({ value, updated_at: new Date().toISOString() }).eq('key', key);
+  if (!error) siteSettings[key] = value;
+}
+
+async function quickSaveSetting(key, value) {
+  await saveSetting(key, value);
+  toast('Setting saved!', 'success');
+}
+
+async function saveGeneralSettings() {
+  const fields = ['site_name', 'currency', 'support_email', 'support_whatsapp', 'support_telegram'];
+  for (const f of fields) {
+    const el = document.getElementById('cfg-' + f);
+    if (el) await saveSetting(f, el.value.trim());
+  }
+  const maint = document.getElementById('cfg-maintenance_mode');
+  if (maint) await saveSetting('maintenance_mode', maint.checked ? 'true' : 'false');
+  toast('General settings saved!', 'success');
+}
+
+async function saveAffiliateSettings() {
+  const fields = ['affiliate_commission_rate', 'affiliate_min_payout', 'affiliate_payout_methods'];
+  for (const f of fields) {
+    const el = document.getElementById('cfg-' + f);
+    if (el) await saveSetting(f, el.value.trim());
+  }
+  toast('Affiliate settings saved!', 'success');
+}
+
+async function changeAdminPassword() {
+  const np = document.getElementById('newAdminPass').value;
+  const cp = document.getElementById('confAdminPass').value;
+  if (!np || !cp) { toast('Please fill both fields', 'error'); return; }
+  if (np !== cp) { toast('Passwords do not match', 'error'); return; }
+  if (np.length < 6) { toast('Min 6 characters', 'error'); return; }
+  const { error } = await sb.auth.updateUser({ password: np });
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  toast('Password updated successfully!', 'success');
+  document.getElementById('newAdminPass').value = '';
+  document.getElementById('confAdminPass').value = '';
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+async function loadDashboard() {
+  try {
+    const [
+      { count: uCount },
+      { data: orders },
+      { count: sCount },
+      { count: aCount },
+      { data: tickets }
+    ] = await Promise.all([
+      sb.from('profiles').select('*', { count: 'exact', head: true }),
+      sb.from('orders').select('amount, status'),
+      sb.from('services').select('*', { count: 'exact', head: true }),
+      sb.from('affiliates').select('*', { count: 'exact', head: true }),
+      sb.from('support_tickets').select('status')
+    ]);
+
+    const total = orders?.length || 0;
+    const completed = orders?.filter(o => o.status === 'completed').length || 0;
+    const pending = orders?.filter(o => o.status === 'pending').length || 0;
+    const revenue = orders?.filter(o => o.status === 'completed').reduce((s, o) => s + parseFloat(o.amount || 0), 0) || 0;
+    const openTix = tickets?.filter(t => t.status === 'open').length || 0;
+
+    document.getElementById('st-users').textContent = uCount || 0;
+    document.getElementById('st-orders').textContent = total;
+    document.getElementById('st-completed').textContent = completed;
+    document.getElementById('st-pending').textContent = pending;
+    document.getElementById('st-revenue').textContent = '$' + revenue.toFixed(2);
+    document.getElementById('st-services').textContent = sCount || 0;
+    document.getElementById('st-affiliates').textContent = aCount || 0;
+    document.getElementById('st-tickets').textContent = openTix;
+
+    // Recent orders
+    const { data: recentOrders } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(8);
+    const ob = document.getElementById('dash-orders');
+    if (!recentOrders?.length) { ob.innerHTML = '<tr><td colspan="8" class="empty-state"><div class="empty-icon">📦</div>No orders yet</td></tr>'; }
+    else ob.innerHTML = recentOrders.map(o => `
+      <tr>
+        <td><code style="font-size:10px;">${o.order_number || o.id.slice(0,8)}</code></td>
+        <td>${o.user_id ? o.user_id.slice(0,8) + '...' : '-'}</td>
+        <td>${o.service_name || '-'}</td>
+        <td>${o.quantity}</td>
+        <td>$${parseFloat(o.amount).toFixed(2)}</td>
+        <td><span class="badge badge-${o.status}">${o.status}</span></td>
+        <td>${fmtDate(o.created_at)}</td>
+        <td><button class="btn btn-outline btn-xs" onclick="openOrderModal('${o.id}','${o.status}','${o.service_name||''}','${o.quantity}','${o.amount}')">Edit</button></td>
+      </tr>`).join('');
+
+    // Recent users
+    const { data: recentUsers } = await sb.from('profiles').select('*, wallets(balance)').order('created_at', { ascending: false }).limit(6);
+    const ub = document.getElementById('dash-users');
+    if (!recentUsers?.length) { ub.innerHTML = '<tr><td colspan="5" class="empty-state"><div class="empty-icon">👥</div>No users yet</td></tr>'; }
+    else ub.innerHTML = recentUsers.map(u => `
+      <tr>
+        <td>${u.username || '-'}</td>
+        <td>${u.id.slice(0,12)}...</td>
+        <td><span class="badge badge-${u.role}">${u.role}</span></td>
+        <td>$${u.wallets ? parseFloat(u.wallets.balance||0).toFixed(2) : '0.00'}</td>
+        <td>${fmtDate(u.created_at)}</td>
+      </tr>`).join('');
+  } catch(e) { toast('Dashboard load error: ' + e.message, 'error'); }
+}
+
+// ============================================================
+// USERS
+// ============================================================
+async function loadUsers() {
+  const { data } = await sb.from('profiles').select('*, wallets(balance)').order('created_at', { ascending: false });
+  allUsersData = data || [];
+  renderUsers(allUsersData);
+}
+
+function renderUsers(data) {
+  const tbody = document.getElementById('users-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty-state"><div class="empty-icon">👥</div>No users found</td></tr>'; return; }
+  tbody.innerHTML = data.map(u => `
+    <tr>
+      <td><div style="width:30px;height:30px;background:var(--gradient);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">${(u.username||u.full_name||'U').charAt(0).toUpperCase()}</div></td>
+      <td><strong>${u.username || '-'}</strong><br/><span style="font-size:10px;color:var(--muted);">${u.full_name || ''}</span></td>
+      <td style="font-size:11px;color:var(--muted);">${u.id.slice(0,14)}...</td>
+      <td><span class="badge badge-${u.role}">${u.role}</span></td>
+      <td style="color:var(--success);font-weight:700;">$${u.wallets ? parseFloat(u.wallets.balance||0).toFixed(2) : '0.00'}</td>
+      <td><span class="badge ${u.is_active !== false ? 'badge-approved' : 'badge-cancelled'}">${u.is_active !== false ? 'Active' : 'Suspended'}</span></td>
+      <td>${fmtDate(u.created_at)}</td>
+      <td style="display:flex;gap:5px;flex-wrap:wrap;">
+        <button class="btn btn-outline btn-xs" onclick="openUserModal('${u.id}','${u.username||''}','${u.role}','${u.is_active}')">✏️ Edit</button>
+        <button class="btn btn-warning btn-xs" onclick="openWalletModal('${u.id}','${u.username||u.full_name||'User'}','${u.wallets?.balance||0}')">💰 Wallet</button>
+      </td>
+    </tr>`).join('');
+}
+
+function filterUsers() {
+  const q = document.getElementById('userSearch').value.toLowerCase();
+  const role = document.getElementById('userRoleFilter').value;
+  let filtered = allUsersData;
+  if (q) filtered = filtered.filter(u => (u.username||'').toLowerCase().includes(q) || (u.full_name||'').toLowerCase().includes(q) || u.id.includes(q));
+  if (role) filtered = filtered.filter(u => u.role === role);
+  renderUsers(filtered);
+}
+
+function openUserModal(id, username, role, active) {
+  document.getElementById('userEditId').value = id;
+  document.getElementById('userInfoBox').innerHTML = `<strong>User:</strong> ${username || id.slice(0,12)+'...'}<br/><strong>ID:</strong> <code>${id}</code>`;
+  document.getElementById('userNewRole').value = role;
+  document.getElementById('userNewActive').value = active === 'false' ? 'false' : 'true';
+  openModal('userModal');
+}
+
+async function doUpdateUser() {
+  const id = document.getElementById('userEditId').value;
+  const role = document.getElementById('userNewRole').value;
+  const active = document.getElementById('userNewActive').value === 'true';
+  const { error } = await sb.from('profiles').update({ role, is_active: active, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  toast('User updated!', 'success');
+  closeModal('userModal');
+  loadUsers();
+}
+
+// ============================================================
+// ORDERS
+// ============================================================
+async function loadOrders() {
+  const { data } = await sb.from('orders').select('*').order('created_at', { ascending: false });
+  allOrdersData = data || [];
+  renderOrders(allOrdersData);
+}
+
+function renderOrders(data) {
+  const tbody = document.getElementById('orders-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="10" class="empty-state"><div class="empty-icon">📦</div>No orders found</td></tr>'; return; }
+  tbody.innerHTML = data.map(o => `
+    <tr>
+      <td><code style="font-size:10px;">${o.order_number || o.id.slice(0,8)}</code></td>
+      <td style="font-size:11px;">${o.user_id ? o.user_id.slice(0,10)+'...' : '-'}</td>
+      <td>${o.platform || '-'}</td>
+      <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${o.service_name||''}">${o.service_name || '-'}</td>
+      <td>${o.quantity}</td>
+      <td style="color:var(--success);font-weight:700;">$${parseFloat(o.amount).toFixed(2)}</td>
+      <td><a href="${o.link||'#'}" target="_blank" style="color:var(--secondary);font-size:11px;" title="${o.link||''}">${o.link ? '🔗 Link' : '-'}</a></td>
+      <td><span class="badge badge-${o.status}">${o.status}</span></td>
+      <td>${fmtDate(o.created_at)}</td>
+      <td><button class="btn btn-outline btn-xs" onclick="openOrderModal('${o.id}','${o.status}','${(o.service_name||'').replace(/'/g,'')}','${o.quantity}','${o.amount}')">✏️ Status</button></td>
+    </tr>`).join('');
+}
+
+function filterOrders() {
+  const q = document.getElementById('orderSearch').value.toLowerCase();
+  const st = document.getElementById('orderStatusFilter').value;
+  let filtered = allOrdersData;
+  if (q) filtered = filtered.filter(o => (o.order_number||'').toLowerCase().includes(q) || (o.service_name||'').toLowerCase().includes(q) || (o.platform||'').toLowerCase().includes(q));
+  if (st) filtered = filtered.filter(o => o.status === st);
+  renderOrders(filtered);
+}
+
+function openOrderModal(id, status, serviceName, qty, amount) {
+  document.getElementById('orderEditId').value = id;
+  document.getElementById('orderInfoBox').innerHTML = `<strong>Service:</strong> ${serviceName}<br/><strong>Qty:</strong> ${qty} &nbsp; <strong>Amount:</strong> $${parseFloat(amount).toFixed(2)}`;
+  document.getElementById('orderNewStatus').value = status;
+  openModal('orderModal');
+}
+
+async function doUpdateOrderStatus() {
+  const id = document.getElementById('orderEditId').value;
+  const status = document.getElementById('orderNewStatus').value;
+  const { error } = await sb.from('orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  
+  // If refunded, credit user wallet
+  if (status === 'refunded') {
+    const { data: order } = await sb.from('orders').select('user_id, amount').eq('id', id).single();
+    if (order) {
+      const { data: wallet } = await sb.from('wallets').select('balance').eq('user_id', order.user_id).single();
+      if (wallet) {
+        await sb.from('wallets').update({ balance: parseFloat(wallet.balance) + parseFloat(order.amount) }).eq('user_id', order.user_id);
+        await sb.from('transactions').insert({ user_id: order.user_id, type: 'refund', amount: parseFloat(order.amount), description: 'Refund for order', reference_id: id, status: 'completed' });
+      }
+    }
+  }
+
+  toast('Order status updated!', 'success');
+  closeModal('orderModal');
+  loadOrders();
+}
+
+// ============================================================
+// SERVICES
+// ============================================================
+async function loadServices() {
+  const { data } = await sb.from('services').select('*, platforms(name)').order('sort_order');
+  allServicesData = data || [];
+  renderServices(allServicesData);
+}
+
+function renderServices(data) {
+  const tbody = document.getElementById('services-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="9" class="empty-state"><div class="empty-icon">⚡</div>No services. Add one!</td></tr>'; return; }
+  tbody.innerHTML = data.map(s => `
+    <tr>
+      <td><code style="font-size:10px;">${s.service_id || '-'}</code></td>
+      <td><strong style="font-size:12px;">${s.name}</strong></td>
+      <td>${s.platforms?.name || '-'}</td>
+      <td style="color:var(--success);font-weight:700;">$${s.price}</td>
+      <td><span class="badge ${s.per_1k ? 'badge-processing' : 'badge-user'}">${s.per_1k ? '/1K' : 'Fixed'}</span></td>
+      <td>${s.min_quantity}</td>
+      <td>${s.max_quantity}</td>
+      <td><span class="badge ${s.is_active ? 'badge-approved' : 'badge-cancelled'}">${s.is_active ? 'Active' : 'Off'}</span></td>
+      <td style="display:flex;gap:4px;flex-wrap:wrap;">
+        <button class="btn btn-outline btn-xs" onclick="openServiceModal('${s.id}')">✏️</button>
+        <button class="btn btn-danger btn-xs" onclick="deleteService('${s.id}','${s.name.replace(/'/g,'')}')">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+function filterServices() {
+  const q = document.getElementById('serviceSearch').value.toLowerCase();
+  const filtered = allServicesData.filter(s => s.name.toLowerCase().includes(q) || (s.service_id||'').toLowerCase().includes(q) || (s.platforms?.name||'').toLowerCase().includes(q));
+  renderServices(filtered);
+}
+
+async function openServiceModal(id) {
+  // Populate platform dropdown
+  const platSel = document.getElementById('svcPlatform');
+  if (!allPlatformsData.length) await loadPlatforms();
+  platSel.innerHTML = allPlatformsData.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+
+  if (id) {
+    const svc = allServicesData.find(s => s.id === id);
+    if (!svc) return;
+    document.getElementById('svcModalTitle').textContent = '✏️ Edit Service';
+    document.getElementById('svcEditId').value = svc.id;
+    document.getElementById('svcId').value = svc.service_id || '';
+    document.getElementById('svcPlatform').value = svc.platform_id || '';
+    document.getElementById('svcName').value = svc.name || '';
+    document.getElementById('svcDesc').value = svc.description || '';
+    document.getElementById('svcPrice').value = svc.price || '';
+    document.getElementById('svcPer1k').value = String(svc.per_1k);
+    document.getElementById('svcMin').value = svc.min_quantity || '';
+    document.getElementById('svcMax').value = svc.max_quantity || '';
+    document.getElementById('svcSort').value = svc.sort_order || 0;
+    document.getElementById('svcStatus').value = String(svc.is_active);
+  } else {
+    document.getElementById('svcModalTitle').textContent = '➕ Add New Service';
+    document.getElementById('svcEditId').value = '';
+    ['svcId','svcName','svcDesc','svcPrice','svcMin','svcMax'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('svcSort').value = '0';
+    document.getElementById('svcPer1k').value = 'true';
+    document.getElementById('svcStatus').value = 'true';
+  }
+  openModal('svcModal');
+}
+
+async function saveService() {
+  const editId = document.getElementById('svcEditId').value;
+  const payload = {
+    service_id: document.getElementById('svcId').value.trim() || null,
+    platform_id: document.getElementById('svcPlatform').value || null,
+    name: document.getElementById('svcName').value.trim(),
+    description: document.getElementById('svcDesc').value.trim(),
+    price: parseFloat(document.getElementById('svcPrice').value) || 0,
+    per_1k: document.getElementById('svcPer1k').value === 'true',
+    min_quantity: parseInt(document.getElementById('svcMin').value) || 100,
+    max_quantity: parseInt(document.getElementById('svcMax').value) || 100000,
+    sort_order: parseInt(document.getElementById('svcSort').value) || 0,
+    is_active: document.getElementById('svcStatus').value === 'true',
+    updated_at: new Date().toISOString()
+  };
+  if (!payload.name) { toast('Service name is required', 'error'); return; }
+
+  let error;
+  if (editId) {
+    ({ error } = await sb.from('services').update(payload).eq('id', editId));
+  } else {
+    ({ error } = await sb.from('services').insert(payload));
+  }
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  toast(editId ? 'Service updated!' : 'Service added!', 'success');
+  closeModal('svcModal');
+  loadServices();
+}
+
+async function deleteService(id, name) {
+  confirm('🗑️', 'Delete Service', `Delete "${name}"? This cannot be undone.`, async () => {
+    const { error } = await sb.from('services').delete().eq('id', id);
+    if (error) { toast('Error: ' + error.message, 'error'); return; }
+    toast('Service deleted!', 'success');
+    loadServices();
+  });
+}
+
+// ============================================================
+// PLATFORMS
+// ============================================================
+async function loadPlatforms() {
+  const { data } = await sb.from('platforms').select('*').order('sort_order');
+  allPlatformsData = data || [];
+  renderPlatforms(allPlatformsData);
+}
+
+function renderPlatforms(data) {
+  const tbody = document.getElementById('platforms-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state"><div class="empty-icon">🌐</div>No platforms. Add one!</td></tr>'; return; }
+  tbody.innerHTML = data.map(p => `
+    <tr>
+      <td style="font-size:22px;">${p.icon || '🌐'}</td>
+      <td><strong>${p.name}</strong></td>
+      <td>${p.sort_order}</td>
+      <td><span class="badge ${p.is_active ? 'badge-approved' : 'badge-cancelled'}">${p.is_active ? 'Active' : 'Inactive'}</span></td>
+      <td style="display:flex;gap:4px;">
+        <button class="btn btn-outline btn-xs" onclick="openPlatformModal('${p.id}')">✏️ Edit</button>
+        <button class="btn btn-danger btn-xs" onclick="deletePlatform('${p.id}','${p.name}')">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+function openPlatformModal(id) {
+  if (id) {
+    const p = allPlatformsData.find(pl => pl.id === id);
+    if (!p) return;
+    document.getElementById('platModalTitle').textContent = '✏️ Edit Platform';
+    document.getElementById('platEditId').value = p.id;
+    document.getElementById('platName').value = p.name || '';
+    document.getElementById('platIcon').value = p.icon || '';
+    document.getElementById('platSort').value = p.sort_order || 0;
+    document.getElementById('platStatus').value = String(p.is_active);
+  } else {
+    document.getElementById('platModalTitle').textContent = '➕ Add Platform';
+    document.getElementById('platEditId').value = '';
+    ['platName','platIcon'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('platSort').value = '0';
+    document.getElementById('platStatus').value = 'true';
+  }
+  openModal('platModal');
+}
+
+async function savePlatform() {
+  const editId = document.getElementById('platEditId').value;
+  const payload = {
+    name: document.getElementById('platName').value.trim(),
+    icon: document.getElementById('platIcon').value.trim(),
+    sort_order: parseInt(document.getElementById('platSort').value) || 0,
+    is_active: document.getElementById('platStatus').value === 'true'
+  };
+  if (!payload.name) { toast('Platform name required', 'error'); return; }
+
+  let error;
+  if (editId) {
+    ({ error } = await sb.from('platforms').update(payload).eq('id', editId));
+  } else {
+    ({ error } = await sb.from('platforms').insert(payload));
+  }
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  toast(editId ? 'Platform updated!' : 'Platform added!', 'success');
+  closeModal('platModal');
+  loadPlatforms();
+}
+
+async function deletePlatform(id, name) {
+  confirm('🗑️', 'Delete Platform', `Delete "${name}"? Services linked to it may be affected.`, async () => {
+    const { error } = await sb.from('platforms').delete().eq('id', id);
+    if (error) { toast('Error: ' + error.message, 'error'); return; }
+    toast('Platform deleted!', 'success');
+    loadPlatforms();
+  });
+}
+
+// ============================================================
+// WALLETS
+// ============================================================
+async function loadWallets() {
+  const { data } = await sb.from('wallets').select('*, profiles(username, full_name, id)').order('updated_at', { ascending: false });
+  allWalletsData = data || [];
+  renderWallets(allWalletsData);
+}
+
+function renderWallets(data) {
+  const tbody = document.getElementById('wallets-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state"><div class="empty-icon">💰</div>No wallets found</td></tr>'; return; }
+  tbody.innerHTML = data.map(w => `
+    <tr>
+      <td><strong>${w.profiles?.username || '-'}</strong></td>
+      <td style="font-size:11px;color:var(--muted);">${w.profiles?.id ? w.profiles.id.slice(0,14)+'...' : '-'}</td>
+      <td style="font-size:18px;font-weight:800;color:var(--success);">$${parseFloat(w.balance||0).toFixed(2)}</td>
+      <td>${fmtDate(w.updated_at)}</td>
+      <td><button class="btn btn-warning btn-xs" onclick="openWalletModal('${w.user_id}','${w.profiles?.username||'User'}','${w.balance}')">💰 Adjust</button></td>
+    </tr>`).join('');
+}
+
+function filterWallets() {
+  const q = document.getElementById('walletSearch').value.toLowerCase();
+  const filtered = allWalletsData.filter(w => (w.profiles?.username||'').toLowerCase().includes(q) || (w.user_id||'').includes(q));
+  renderWallets(filtered);
+}
+
+function openWalletModal(userId, username, balance) {
+  document.getElementById('walletUID').value = userId;
+  document.getElementById('walletUserLabel').innerHTML = `<strong>User:</strong> ${username}<br/><strong>Current Balance:</strong> <span style="color:var(--success);font-weight:700;">$${parseFloat(balance||0).toFixed(2)}</span>`;
+  document.getElementById('walletAmt').value = '';
+  document.getElementById('walletNote').value = '';
+  document.getElementById('walletAction').value = 'add';
+  openModal('walletModal');
+}
+
+async function doWalletAdjust() {
+  const userId = document.getElementById('walletUID').value;
+  const action = document.getElementById('walletAction').value;
+  const amount = parseFloat(document.getElementById('walletAmt').value) || 0;
+  const note = document.getElementById('walletNote').value.trim() || 'Admin adjustment';
+  if (!amount && action !== 'set') { toast('Enter an amount', 'error'); return; }
+
+  const { data: wallet } = await sb.from('wallets').select('balance').eq('user_id', userId).single();
+  let newBalance = parseFloat(wallet?.balance || 0);
+
+  if (action === 'add') newBalance += amount;
+  else if (action === 'subtract') newBalance = Math.max(0, newBalance - amount);
+  else if (action === 'set') newBalance = amount;
+
+  const { error } = await sb.from('wallets').update({ balance: newBalance.toFixed(2), updated_at: new Date().toISOString() }).eq('user_id', userId);
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+
+  // Log transaction
+  const txnType = action === 'add' ? 'deposit' : action === 'subtract' ? 'withdrawal' : 'deposit';
+  await sb.from('transactions').insert({ user_id: userId, type: txnType, amount: action === 'subtract' ? -amount : amount, description: note, status: 'completed' });
+
+  toast(`Wallet ${action === 'add' ? 'credited' : action === 'subtract' ? 'debited' : 'set'} — New balance: $${newBalance.toFixed(2)}`, 'success');
+  closeModal('walletModal');
+  loadWallets();
+}
+
+// ============================================================
+// AFFILIATES
+// ============================================================
+async function loadAffiliates() {
+  const { data } = await sb.from('affiliates').select('*').order('created_at', { ascending: false });
+  allAffiliatesData = data || [];
+  renderAffiliates(allAffiliatesData);
+}
+
+function renderAffiliates(data) {
+  const tbody = document.getElementById('affiliates-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="9" class="empty-state"><div class="empty-icon">🤝</div>No applications yet</td></tr>'; return; }
+  tbody.innerHTML = data.map(a => `
+    <tr>
+      <td><strong>${a.full_name || '-'}</strong></td>
+      <td style="font-size:11px;">${a.email || '-'}</td>
+      <td><span class="badge badge-${a.program_type}">${a.program_type || '-'}</span></td>
+      <td><span class="badge badge-${a.status}">${a.status}</span></td>
+      <td>${a.commission_rate || 0}%</td>
+      <td style="color:var(--success);">$${parseFloat(a.total_earnings||0).toFixed(2)}</td>
+      <td style="color:var(--warning);">$${parseFloat(a.pending_payout||0).toFixed(2)}</td>
+      <td>${fmtDate(a.created_at)}</td>
+      <td><button class="btn btn-outline btn-xs" onclick="openAffModal('${a.id}')">✏️ Manage</button></td>
+    </tr>`).join('');
+}
+
+function filterAffiliates() {
+  const st = document.getElementById('affStatusFilter').value;
+  const filtered = st ? allAffiliatesData.filter(a => a.status === st) : allAffiliatesData;
+  renderAffiliates(filtered);
+}
+
+function openAffModal(id) {
+  const a = allAffiliatesData.find(af => af.id === id);
+  if (!a) return;
+  document.getElementById('affEditId').value = id;
+  document.getElementById('affDetailBox').innerHTML = `
+    <div class="info-box">
+      <strong>Name:</strong> ${a.full_name || '-'}<br/>
+      <strong>Email:</strong> ${a.email || '-'}<br/>
+      <strong>Phone:</strong> ${a.phone || '-'} &nbsp; <strong>WhatsApp:</strong> ${a.whatsapp || '-'}<br/>
+      <strong>Program:</strong> <span class="badge badge-${a.program_type}">${a.program_type}</span><br/>
+      <strong>About:</strong> ${a.about || '-'}<br/>
+      <strong>Experience:</strong> ${(a.experience||'').slice(0,200)}${(a.experience||'').length > 200 ? '...' : ''}<br/>
+      <strong>Portfolio:</strong> ${a.portfolio ? `<a href="${a.portfolio}" target="_blank" style="color:var(--secondary);">${a.portfolio.slice(0,50)}</a>` : '-'}
+    </div>`;
+  document.getElementById('affNewStatus').value = a.status || 'pending';
+  document.getElementById('affCommRate').value = a.commission_rate || 20;
+  document.getElementById('affSalaryAmt').value = a.salary_amount || 0;
+  openModal('affModal');
+}
+
+async function doUpdateAffiliate() {
+  const id = document.getElementById('affEditId').value;
+  const status = document.getElementById('affNewStatus').value;
+  const commRate = parseFloat(document.getElementById('affCommRate').value) || 20;
+  const salaryAmt = parseFloat(document.getElementById('affSalaryAmt').value) || 0;
+
+  const { error } = await sb.from('affiliates').update({ status, commission_rate: commRate, salary_amount: salaryAmt, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+
+  // If approved, update user role to affiliate
+  if (status === 'approved') {
+    const a = allAffiliatesData.find(af => af.id === id);
+    if (a?.user_id) {
+      await sb.from('profiles').update({ role: 'affiliate' }).eq('id', a.user_id);
+    }
+  }
+
+  toast('Affiliate updated!', 'success');
+  closeModal('affModal');
+  loadAffiliates();
+}
+
+// ============================================================
+// PAYOUTS
+// ============================================================
+async function loadPayouts() {
+  const { data } = await sb.from('affiliate_payouts').select('*, affiliates(full_name, email)').order('created_at', { ascending: false });
+  allPayoutsData = data || [];
+  renderPayouts(allPayoutsData);
+}
+
+function renderPayouts(data) {
+  const tbody = document.getElementById('payouts-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><div class="empty-icon">💸</div>No payouts yet</td></tr>'; return; }
+  tbody.innerHTML = data.map(p => `
+    <tr>
+      <td><strong>${p.affiliates?.full_name || '-'}</strong><br/><span style="font-size:10px;color:var(--muted);">${p.affiliates?.email || ''}</span></td>
+      <td style="color:var(--success);font-weight:700;">$${parseFloat(p.amount).toFixed(2)}</td>
+      <td>${p.method || '-'}</td>
+      <td><span class="badge badge-${p.status}">${p.status}</span></td>
+      <td style="font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;">${p.notes || '-'}</td>
+      <td>${fmtDate(p.created_at)}</td>
+      <td><button class="btn btn-outline btn-xs" onclick="openPayoutModal('${p.id}')">✏️ Edit</button></td>
+    </tr>`).join('');
+}
+
+function filterPayouts() {
+  const st = document.getElementById('payoutFilter').value;
+  const filtered = st ? allPayoutsData.filter(p => p.status === st) : allPayoutsData;
+  renderPayouts(filtered);
+}
+
+async function openPayoutModal(id) {
+  // Load affiliates for dropdown
+  if (!allAffiliatesData.length) await loadAffiliates();
+  const sel = document.getElementById('payoutAffSelect');
+  sel.innerHTML = allAffiliatesData.filter(a => a.status === 'approved').map(a => `<option value="${a.id}">${a.full_name || a.email}</option>`).join('');
+
+  if (id) {
+    const p = allPayoutsData.find(py => py.id === id);
+    if (!p) return;
+    document.getElementById('payoutModalTitle').textContent = '✏️ Edit Payout';
+    document.getElementById('payoutEditId').value = p.id;
+    document.getElementById('payoutAffSelect').value = p.affiliate_id || '';
+    document.getElementById('payoutAmt').value = p.amount || '';
+    document.getElementById('payoutMethod').value = p.method || 'Bank Transfer';
+    document.getElementById('payoutStatus').value = p.status || 'pending';
+    document.getElementById('payoutNotes').value = p.notes || '';
+  } else {
+    document.getElementById('payoutModalTitle').textContent = '💸 Create Payout';
+    document.getElementById('payoutEditId').value = '';
+    document.getElementById('payoutAmt').value = '';
+    document.getElementById('payoutStatus').value = 'pending';
+    document.getElementById('payoutNotes').value = '';
+  }
+  openModal('payoutModal');
+}
+
+async function doSavePayout() {
+  const editId = document.getElementById('payoutEditId').value;
+  const payload = {
+    affiliate_id: document.getElementById('payoutAffSelect').value,
+    amount: parseFloat(document.getElementById('payoutAmt').value) || 0,
+    method: document.getElementById('payoutMethod').value,
+    status: document.getElementById('payoutStatus').value,
+    notes: document.getElementById('payoutNotes').value.trim(),
+    updated_at: new Date().toISOString()
+  };
+  if (!payload.affiliate_id) { toast('Select an affiliate', 'error'); return; }
+  if (!payload.amount) { toast('Enter payout amount', 'error'); return; }
+
+  let error;
+  if (editId) {
+    ({ error } = await sb.from('affiliate_payouts').update(payload).eq('id', editId));
+  } else {
+    ({ error } = await sb.from('affiliate_payouts').insert(payload));
+  }
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  toast(editId ? 'Payout updated!' : 'Payout created!', 'success');
+  closeModal('payoutModal');
+  loadPayouts();
+}
+
+// ============================================================
+// EMPLOYEE WORK
+// ============================================================
+async function loadEmpWork() {
+  const [{ data: att }, { data: work }] = await Promise.all([
+    sb.from('attendance').select('*').order('created_at', { ascending: false }),
+    sb.from('work_details').select('*').order('created_at', { ascending: false })
+  ]);
+  allAttendanceData = att || [];
+  allWorkData = work || [];
+  renderAttendance(allAttendanceData);
+  renderWorkDetails(allWorkData);
+}
+
+function renderAttendance(data) {
+  const tbody = document.getElementById('att-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><div class="empty-icon">📅</div>No attendance records</td></tr>'; return; }
+  tbody.innerHTML = data.map(a => `
+    <tr>
+      <td><strong>${a.username || '-'}</strong></td>
+      <td style="font-size:11px;color:var(--muted);">${a.email || '-'}</td>
+      <td>${fmtDate(a.created_at)}</td>
+      <td>${a.login_time || '-'}</td>
+      <td>${a.working_time || '-'}</td>
+      <td>${a.logout_time || '-'}</td>
+    </tr>`).join('');
+}
+
+function renderWorkDetails(data) {
+  const tbody = document.getElementById('work-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty-state"><div class="empty-icon">📋</div>No work records</td></tr>'; return; }
+  tbody.innerHTML = data.map(w => `
+    <tr>
+      <td><strong>${w.username || '-'}</strong></td>
+      <td>${fmtDate(w.created_at)}</td>
+      <td><span class="badge ${w.work_type === 'order' ? 'badge-processing' : 'badge-user'}">${w.work_type}</span></td>
+      <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:11px;" title="${w.job_detail||''}">${w.job_detail || '-'}</td>
+      <td style="font-size:11px;">${w.work_type === 'order' ? (w.service_name||'-') : (w.platforms ? w.platforms.join(', ') : '-')}</td>
+      <td style="color:var(--success);">${w.order_amount ? '$'+w.order_amount : (w.boost_amount ? '$'+w.boost_amount : '-')}</td>
+      <td>${w.is_boosted ? '<span class="badge badge-approved">Yes</span>' : '<span class="badge badge-cancelled">No</span>'}</td>
+      <td>${w.extra_commission ? w.extra_commission + '%' : '-'}</td>
+    </tr>`).join('');
+}
+
+function filterAttendance() {
+  const q = document.getElementById('attSearch').value.toLowerCase();
+  const filtered = allAttendanceData.filter(a => (a.username||'').toLowerCase().includes(q) || (a.email||'').toLowerCase().includes(q));
+  renderAttendance(filtered);
+}
+
+function filterWork() {
+  const q = document.getElementById('workSearch').value.toLowerCase();
+  const filtered = allWorkData.filter(w => (w.username||'').toLowerCase().includes(q) || (w.email||'').toLowerCase().includes(q));
+  renderWorkDetails(filtered);
+}
+
+// ============================================================
+// TICKETS
+// ============================================================
+async function loadTickets() {
+  const { data } = await sb.from('support_tickets').select('*').order('created_at', { ascending: false });
+  allTicketsData = data || [];
+  renderTickets(allTicketsData);
+}
+
+function renderTickets(data) {
+  const tbody = document.getElementById('tickets-body');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><div class="empty-icon">🎫</div>No tickets</td></tr>'; return; }
+  tbody.innerHTML = data.map(t => `
+    <tr>
+      <td><strong>${t.name || '-'}</strong></td>
+      <td style="font-size:11px;">${t.email || '-'}</td>
+      <td><strong style="font-size:12px;">${t.subject || '-'}</strong></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--muted);" title="${t.message||''}">${(t.message||'').slice(0,60)}${(t.message||'').length > 60 ? '...' : ''}</td>
+      <td><span class="badge badge-${t.status}">${t.status}</span></td>
+      <td>${fmtDate(t.created_at)}</td>
+      <td><button class="btn btn-outline btn-xs" onclick="openTicketModal('${t.id}','${t.status}','${(t.name||'').replace(/'/g,'')}','${(t.subject||'').replace(/'/g,'')}','${(t.message||'').replace(/'/g,'').replace(/\n/g,' ').slice(0,200)}','${t.email||''}')">👁️ View</button></td>
+    </tr>`).join('');
+}
+
+function filterTickets() {
+  const st = document.getElementById('ticketFilter').value;
+  const filtered = st ? allTicketsData.filter(t => t.status === st) : allTicketsData;
+  renderTickets(filtered);
+}
+
+function openTicketModal(id, status, name, subject, message, email) {
+  document.getElementById('ticketEditId').value = id;
+  document.getElementById('ticketDetailBox').innerHTML = `
+    <div class="info-box">
+      <strong>From:</strong> ${name}<br/>
+      <strong>Email:</strong> <a href="mailto:${email}" style="color:var(--secondary);">${email}</a><br/>
+      <strong>Subject:</strong> ${subject}<br/>
+      <hr style="border-color:var(--border);margin:10px 0;"/>
+      <strong>Message:</strong><br/>
+      <div style="margin-top:6px;line-height:1.6;white-space:pre-wrap;">${message}</div>
+    </div>`;
+  document.getElementById('ticketNewStatus').value = status;
+  openModal('ticketModal');
+}
+
+async function doUpdateTicket() {
+  const id = document.getElementById('ticketEditId').value;
+  const status = document.getElementById('ticketNewStatus').value;
+  const { error } = await sb.from('support_tickets').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  toast('Ticket updated!', 'success');
+  closeModal('ticketModal');
+  loadTickets();
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function fmtDate(d) {
+  if (!d) return '-';
+  return new Date(d).toLocaleDateString('en-US', { year: '2-digit', month: 'short', day: 'numeric' });
+}
+</script>
+</body>
+</html>
